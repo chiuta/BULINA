@@ -1,0 +1,21 @@
+name: Verifică lista AMCCRS
+on:
+  schedule: [{ cron: '23 5 * * 1' }]
+  workflow_dispatch:
+permissions: { contents: read, issues: write }
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set +e
+          python3 -I tools/check.py tools/amccrs.sha256
+          code=$?
+          set -e
+          [ $code -eq 0 ] && exit 0
+          [ $code -eq 3 ] || exit $code
+          t="Lista AMCCRS s-a schimbat"
+          [ -n "$(gh issue list --state open --search "$t in:title" --json number --jq '.[0].number')" ] && exit 0
+          gh issue create --title "$t" --body "Lista de pe https://amccrs-pmb.ro/lista-imobile-2/ diferă de copia din BULINA. Refă app/data/bulina.json cu tools/bulina.py, apoi: python3 -I tools/check.py tools/amccrs.sha256 --save"
+        env: { GH_TOKEN: '${{ github.token }}' }
